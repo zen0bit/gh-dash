@@ -80,6 +80,22 @@ func (m Model) handleMouseMsg(msg tea.MouseMsg) (Model, tea.Cmd) {
 
 	mouse := msg.Mouse()
 
+	// Handle scroll wheel in the sidebar area
+	sidebarStartX := m.ctx.ScreenWidth - m.ctx.PreviewWidth
+	if m.ctx.PreviewWidth <= 0 {
+		sidebarStartX = m.ctx.ScreenWidth - int(m.ctx.Config.Defaults.Preview.Width)
+	}
+	if mouse.X >= sidebarStartX {
+		switch mouse.Button {
+		case tea.MouseWheelUp:
+			m.viewport.ScrollUp(3)
+			return m, nil
+		case tea.MouseWheelDown:
+			m.viewport.ScrollDown(3)
+			return m, nil
+		}
+	}
+
 	// Handle resize zone interactions
 	if zone.Get(ResizeZoneID).InBounds(msg) {
 		if _, ok := msg.(tea.MouseClickMsg); ok && mouse.Button == tea.MouseLeft {
