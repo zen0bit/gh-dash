@@ -1,15 +1,20 @@
 package carousel
 
 import (
+	"fmt"
 	"strings"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+
 	"github.com/charmbracelet/x/ansi"
+	zone "github.com/lrstanley/bubblezone/v2"
 
 	"github.com/dlvhdr/gh-dash/v4/internal/tui/constants"
 )
+
+const TabZonePrefix = "carousel-tab-"
 
 // Model defines a state for the carousel widget.
 type Model struct {
@@ -397,11 +402,27 @@ func (m *Model) renderItem(itemID int, maxWidth int) string {
 		item = ansi.Truncate(r, maxWidth, m.styles.Item.Inline(true).Render(constants.Ellipsis))
 	}
 
+	// Wrap the item in a zone for click detection
+	zoneID := fmt.Sprintf("%s%d", TabZonePrefix, itemID)
+	item = zone.Mark(zoneID, item)
+
 	return lipgloss.JoinHorizontal(
 		lipgloss.Center,
 		item,
 		sep,
 	)
+}
+
+// HandleClick checks if a mouse click event is on a tab and returns the tab index if so
+// Returns -1 if no tab was clicked
+func (m *Model) HandleClick(msg tea.MouseMsg) int {
+	for i := range m.items {
+		zoneID := fmt.Sprintf("%s%d", TabZonePrefix, i)
+		if zone.Get(zoneID).InBounds(msg) {
+			return i
+		}
+	}
+	return -1
 }
 
 func max(a, b int) int {

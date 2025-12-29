@@ -705,9 +705,13 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			Background(m.ctx.Theme.SelectedBackground)
 
 		m.ctx.View = m.ctx.Config.Defaults.View
+		m.ctx.PreviewWidth = 0 // Initialize preview width from config after sync
 		m.currSectionId = 0
 		m.sidebar.IsOpen = msg.Config.Defaults.Preview.Open
 		m.syncMainContentDimensions()
+		if m.ctx.PreviewWidth <= 0 {
+			m.ctx.PreviewWidth = m.ctx.DynamicPreviewWidth
+		}
 
 		m.initSections()
 		fetchSectionsCmds := m.fetchAllViewSections()
@@ -856,25 +860,51 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmds = append(cmds, currSection.FetchNextPageSectionRows()...)
 		}
 
-	case tea.MouseClickMsg:
-		if msg.Button != tea.MouseLeft {
-			return m, nil
-		}
-		if zone.Get("donate").InBounds(msg) {
-			log.Info("Donate clicked", "msg", msg)
-			openCmd := func() tea.Msg {
-				// Discard the launcher's stdout/stderr so any noise (e.g.
-				// GTK / GVFS warnings from xdg-open / gnome-open) does not
-				// leak into the TUI's terminal and corrupt the display.
-				// See #829, #584, #679.
-				b := browser.New("", io.Discard, io.Discard)
-				err := b.Browse("https://github.com/sponsors/dlvhdr")
-				if err != nil {
-					return constants.ErrMsg{Err: err}
-				}
-				return nil
+	case tea.MouseMsg:
+		// Handle sidebar resize - pass all mouse events to sidebar when it's open
+		if m.sidebar.IsOpen {
+			var sidebarCmd tea.Cmd
+			m.sidebar, sidebarCmd = m.sidebar.Update(msg)
+			if sidebarCmd != nil {
+				cmds = append(cmds, sidebarCmd)
 			}
-			cmds = append(cmds, openCmd)
+			// If resizing is in progress, don't process other mouse events
+			if m.sidebar.IsResizing() {
+				return m, tea.Batch(cmds...)
+			}
+		}
+
+		// Handle tab clicks (mouse click)
+		if clickMsg, ok := msg.(tea.MouseClickMsg); ok && clickMsg.Button == tea.MouseLeft {
+			if tabCmd := m.tabs.HandleClick(clickMsg); tabCmd != nil {
+				cmds = append(cmds, tabCmd)
+				// If a tab was clicked, update the section
+				if m.tabs.CurrSectionId() != m.currSectionId {
+					m.setCurrSectionId(m.tabs.CurrSectionId())
+					cmds = append(cmds, m.onViewedRowChanged())
+				}
+				return m, tea.Batch(cmds...)
+			}
+		}
+
+		// Handle donate button click
+		if clickMsg, ok := msg.(tea.MouseClickMsg); ok && clickMsg.Button == tea.MouseLeft {
+			if zone.Get("donate").InBounds(clickMsg) {
+				log.Info("Donate clicked", "msg", clickMsg)
+				openCmd := func() tea.Msg {
+					// Discard the launcher's stdout/stderr so any noise (e.g.
+					// GTK / GVFS warnings from xdg-open / gnome-open) does not
+					// leak into the TUI's terminal and corrupt the display.
+					// See #829, #584, #679.
+					b := browser.New("", io.Discard, io.Discard)
+					err := b.Browse("https://github.com/sponsors/dlvhdr")
+					if err != nil {
+						return constants.ErrMsg{Err: err}
+					}
+					return nil
+				}
+				cmds = append(cmds, openCmd)
+			}
 		}
 
 	case tea.WindowSizeMsg:
@@ -890,6 +920,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.ctx.BackgroundSource,
 		)
 		markdown.InitializeMarkdownStyle(m.ctx)
+
+	case sidebar.ResizeMsg:
+		// Update the preview width
+		m.ctx.PreviewWidth = msg.NewWidth
+		m.syncMainContentDimensions()
+		m.syncSidebar()
 
 	case updateFooterMsg:
 		cmds = append(cmds, cmd, m.doUpdateFooterAtInterval())
@@ -1234,11 +1270,17 @@ func (m *Model) syncMainContentDimensions() {
 		m.ctx.MainContentHeight = m.getBaseContentHeight()
 
 		w := m.ctx.Config.Defaults.Preview.Width
+		if m.ctx.PreviewWidth > 0 {
+			w = float64(m.ctx.PreviewWidth)
+		}
 		if w > 0 && w < 1 {
 			w *= float64(m.ctx.ScreenWidth)
 		}
 		m.ctx.DynamicPreviewWidth = min(int(w), m.ctx.ScreenWidth)
 		m.ctx.MainContentWidth = m.ctx.ScreenWidth - m.ctx.DynamicPreviewWidth
+		if m.ctx.PreviewWidth <= 0 {
+			m.ctx.PreviewWidth = m.ctx.DynamicPreviewWidth
+		}
 		m.ctx.DynamicPreviewHeight = 0
 	}
 }

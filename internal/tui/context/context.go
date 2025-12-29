@@ -43,6 +43,7 @@ type ProgramContext struct {
 	DynamicPreviewWidth  int
 	DynamicPreviewHeight int    // calculated preview height for bottom mode
 	PreviewPosition      string // resolved "right" or "bottom"
+	PreviewWidth         int    // Current preview pane width (can be resized dynamically)
 	SidebarOpen          bool
 	HasDarkBackground    bool
 	BackgroundSource     string
