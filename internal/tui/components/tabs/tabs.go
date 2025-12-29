@@ -129,6 +129,7 @@ func (m *Model) UpdateProgramContext(ctx *context.ProgramContext) {
 		Separator:         ctx.Styles.Tabs.TabSeparator,
 	})
 
+	m.carousel.SetZonePrefix(fmt.Sprintf("%s-", ctx.View))
 	m.carousel.SetWidth(m.carouselWidth())
 }
 
