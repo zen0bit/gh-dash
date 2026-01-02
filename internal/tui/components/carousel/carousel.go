@@ -2,12 +2,10 @@ package carousel
 
 import (
 	"fmt"
-	"strings"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-
 	"github.com/charmbracelet/x/ansi"
 	zone "github.com/lrstanley/bubblezone/v2"
 
@@ -81,7 +79,7 @@ func DefaultStyles() Styles {
 // SetStyles sets the table styles.
 func (m *Model) SetStyles(s Styles) {
 	m.styles = s
-	m.UpdateContent()
+	m.UpdateSize()
 }
 
 // Option is used to set options in New. For example:
@@ -89,8 +87,8 @@ func (m *Model) SetStyles(s Styles) {
 //	carousel := New(WithItems([]string{"Item 1", "Item 2", "Item 3"}))
 type Option func(*Model)
 
-// NewModel creates a new model for the carousel widget.
-func NewModel(opts ...Option) Model {
+// New creates a new model for the carousel widget.
+func New(opts ...Option) Model {
 	m := Model{
 		cursor: 0,
 
@@ -105,7 +103,7 @@ func NewModel(opts ...Option) Model {
 		opt(&m)
 	}
 
-	m.UpdateContent()
+	m.UpdateSize()
 
 	return m
 }
@@ -216,30 +214,26 @@ func (m Model) Focused() bool {
 // interact.
 func (m *Model) Focus() {
 	m.focus = true
-	m.UpdateContent()
+	m.UpdateSize()
 }
 
 // Blur blurs the carousel, preventing selection or movement.
 func (m *Model) Blur() {
 	m.focus = false
-	m.UpdateContent()
+	m.UpdateSize()
 }
 
 // View renders the component.
 func (m Model) View() string {
-	if m.width != 0 {
-		return m.content + strings.Repeat(" ", max(0, m.width-lipgloss.Width(m.content)))
-	}
+	// d := lipgloss.JoinHorizontal(lipgloss.Center, m.content, fmt.Sprintf("cursor=%d", m.cursor))
+	// return d
 	return m.content
 }
 
-// UpdateContent updates the carousel size based on the previously defined
+// UpdateSize updates the carousel size based on the previously defined
 // items and width.
-func (m *Model) UpdateContent() {
-	if len(m.items) == 0 {
-		m.content = lipgloss.NewStyle().Height(m.height).Render("")
-		return
-	}
+func (m *Model) UpdateSize() {
+	// First pass: render items WITHOUT zone markers to allow truncation
 	leftover := m.width
 	itemsContent := ""
 
@@ -250,13 +244,13 @@ func (m *Model) UpdateContent() {
 	lastRight := right
 	for len(m.items) > 0 && leftover > 0 && (left >= 0 || right < len(m.items)) {
 		if currDirection < 0 && left >= 0 {
-			lItem := m.renderItem(left, leftover)
+			lItem := m.renderItemContent(left, leftover)
 			leftover -= lipgloss.Width(lItem)
 			itemsContent = lipgloss.JoinHorizontal(lipgloss.Top, lItem, itemsContent)
 			lastLeft = left
 			left--
 		} else if currDirection > 0 && right < len(m.items) {
-			rItem := m.renderItem(right, leftover)
+			rItem := m.renderItemContent(right, leftover)
 			leftover -= lipgloss.Width(rItem)
 			itemsContent = lipgloss.JoinHorizontal(lipgloss.Top, itemsContent, rItem)
 			lastRight = right
@@ -276,30 +270,68 @@ func (m *Model) UpdateContent() {
 	m.start = lastLeft
 	m.end = lastRight
 
-	// reset leftover
-	leftover = m.width
+	l := m.width
 	loIndicator, roIndicator := "", ""
 
 	if m.showOverflowIndicators && lastLeft != 0 {
 		loIndicator = m.styles.OverflowIndicator.Render(m.leftOverflowIndicator)
-		leftover -= lipgloss.Width(loIndicator)
+		l -= lipgloss.Width(loIndicator)
 	}
 	if m.showOverflowIndicators && lastRight != len(m.items)-1 {
 		roIndicator = m.styles.OverflowIndicator.Render(m.rightOverflowIndicator)
-		leftover -= lipgloss.Width(roIndicator)
+		l -= lipgloss.Width(roIndicator)
 	}
 
+	// Apply truncation to the content (safe because no zone markers yet)
 	if loIndicator != "" {
-		truncate := lipgloss.Width(itemsContent) - leftover + 1
+		truncate := lipgloss.Width(itemsContent) - l + 1
 		itemsContent = ansi.TruncateLeft(itemsContent, truncate, "")
 		if truncate > 0 {
 			itemsContent = lipgloss.JoinHorizontal(lipgloss.Center,
 				m.styles.Item.Inline(true).Render(constants.Ellipsis), itemsContent)
 		}
-	} else if w := lipgloss.Width(itemsContent); w > leftover {
-		itemsContent = ansi.Truncate(itemsContent, leftover, "")
-		itemsContent = lipgloss.JoinHorizontal(lipgloss.Center, itemsContent,
-			m.styles.Item.Inline(true).Render(constants.Ellipsis))
+	} else {
+		w := lipgloss.Width(itemsContent)
+		if w > l {
+			itemsContent = ansi.Truncate(itemsContent, l, "")
+			itemsContent = lipgloss.JoinHorizontal(lipgloss.Center, itemsContent,
+				m.styles.Item.Inline(true).Render(constants.Ellipsis))
+		}
+	}
+
+	// Second pass: rebuild with zone markers on items that fit completely
+	// Only add zone markers when we're NOT truncating content
+	needsTruncation := (loIndicator != "" || lipgloss.Width(itemsContent) > l)
+
+	if !needsTruncation && len(m.items) > 0 {
+		// Rebuild with zone markers since no truncation is needed
+		itemsContent = ""
+		leftover = l
+		left = m.cursor
+		right = min(m.cursor+1, len(m.items))
+		currDirection = -1
+
+		for leftover > 0 && (left >= lastLeft || right <= lastRight) {
+			if currDirection < 0 && left >= lastLeft {
+				lItem := m.renderItem(left, leftover)
+				leftover -= lipgloss.Width(lItem)
+				itemsContent = lipgloss.JoinHorizontal(lipgloss.Top, lItem, itemsContent)
+				left--
+			} else if currDirection > 0 && right <= lastRight {
+				rItem := m.renderItem(right, leftover)
+				leftover -= lipgloss.Width(rItem)
+				itemsContent = lipgloss.JoinHorizontal(lipgloss.Top, itemsContent, rItem)
+				right++
+			}
+
+			if left < lastLeft {
+				currDirection = 1
+			} else if right > lastRight {
+				currDirection = -1
+			} else {
+				currDirection = currDirection * -1
+			}
+		}
 	}
 
 	m.content = lipgloss.NewStyle().Height(m.height).Render(
@@ -321,19 +353,19 @@ func (m *Model) SetItems(items []string) {
 	m.items = items
 	m.cursor = clamp(m.cursor, 0, len(m.items)-1)
 	m.start = 0
-	m.UpdateContent()
+	m.UpdateSize()
 }
 
 // SetWidth sets the width of the carousel.
 func (m *Model) SetWidth(w int) {
 	m.width = w
-	m.UpdateContent()
+	m.UpdateSize()
 }
 
 // SetHeight sets the height of the carousel.
 func (m *Model) SetHeight(h int) {
 	m.height = h
-	m.UpdateContent()
+	m.UpdateSize()
 }
 
 // Height returns the height of the carousel.
@@ -364,66 +396,57 @@ func (m Model) HasLeftItems() bool {
 // SetCursor sets the cursor position in the carousel.
 func (m *Model) SetCursor(n int) {
 	m.cursor = clamp(n, 0, len(m.items)-1)
-	m.UpdateContent()
+	m.UpdateSize()
 }
 
 // MoveLeft moves the selection left by one item..
 // It can not go before the first item.
 func (m *Model) MoveLeft() {
 	m.cursor = clamp(m.cursor-1, 0, len(m.items)-1)
-	m.UpdateContent()
+	m.UpdateSize()
 }
 
 // MoveDown moves the selection right by one item.
 // It can not go after the last row.
 func (m *Model) MoveRight() {
 	m.cursor = clamp(m.cursor+1, 0, len(m.items)-1)
-	m.UpdateContent()
+	m.UpdateSize()
 }
 
-func (m *Model) renderItem(itemID int, maxWidth int) string {
-	item := m.items[itemID]
-	sep := ""
-
-	if m.showSeparators && itemID != len(m.items)-1 {
-		sep = m.styles.Separator.Render(m.separator)
-	}
-
+// renderItemContent renders an item without zone marking.
+// Zone markers should be added separately after all truncation operations are complete.
+func (m *Model) renderItemContent(itemID int, maxWidth int) string {
+	var item string
 	if itemID == m.cursor {
-		return lipgloss.JoinHorizontal(
-			lipgloss.Center,
-			m.styles.Selected.Render(item),
-			sep,
-		)
-	}
-
-	r := m.styles.Item.Render(m.items[itemID])
-	wants := lipgloss.Width(r) + lipgloss.Width(sep)
-
-	// TruncateLeft and Truncate work a bit different.
-	// TruncateLeft removes N characters from the left
-	// Truncate makes sure a string is not longer than N
-	if itemID < m.cursor {
-		// 1 for the ellipsis
-		remove := 1 + wants - maxWidth
-		item = ansi.TruncateLeft(
-			r,
-			remove,
-			m.styles.Item.Inline(true).Render(constants.Ellipsis),
-		)
+		item = m.styles.Selected.Render(m.items[itemID])
+	} else if itemID < m.cursor {
+		r := m.styles.Item.Render(m.items[itemID])
+		truncate := lipgloss.Width(r) - maxWidth - 1
+		item = ansi.TruncateLeft(r, truncate, "")
+		if truncate > 0 {
+			item = lipgloss.JoinHorizontal(lipgloss.Center,
+				m.styles.Item.Inline(true).Render(constants.Ellipsis), item)
+		}
 	} else {
+		r := m.styles.Item.Render(m.items[itemID])
 		item = ansi.Truncate(r, maxWidth, m.styles.Item.Inline(true).Render(constants.Ellipsis))
 	}
 
+	if m.showSeparators && itemID != len(m.items)-1 {
+		return lipgloss.JoinHorizontal(lipgloss.Center, item, m.styles.Separator.Render(m.separator))
+	}
+
+	return item
+}
+
+// renderItem renders an item with zone marking for click detection.
+// This should only be used when the item won't be further truncated.
+func (m *Model) renderItem(itemID int, maxWidth int) string {
+	item := m.renderItemContent(itemID, maxWidth)
+
 	// Wrap the item in a zone for click detection
 	zoneID := fmt.Sprintf("%s%s%d", TabZonePrefix, m.zonePrefix, itemID)
-	item = zone.Mark(zoneID, item)
-
-	return lipgloss.JoinHorizontal(
-		lipgloss.Center,
-		item,
-		sep,
-	)
+	return zone.Mark(zoneID, item)
 }
 
 // HandleClick checks if a mouse click event is on a tab and returns the tab index if so
@@ -456,4 +479,8 @@ func min(a, b int) int {
 
 func clamp(v, low, high int) int {
 	return min(max(v, low), high)
+}
+
+func NewModel(opts ...Option) Model {
+	return New(opts...)
 }

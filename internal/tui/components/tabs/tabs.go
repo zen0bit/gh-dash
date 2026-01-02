@@ -30,7 +30,7 @@ type Model struct {
 }
 
 func NewModel(ctx *context.ProgramContext) Model {
-	c := carousel.NewModel(
+	c := carousel.New(
 		carousel.WithHeight(1),
 		carousel.WithOverflowIndicators("←", "→"),
 		carousel.WithSeparators(),

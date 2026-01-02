@@ -35,6 +35,7 @@ type KeyMap struct {
 	LastLine              key.Binding
 	TogglePreview         key.Binding
 	TogglePreviewPosition key.Binding
+	ResetPreviewWidth     key.Binding
 	OpenGithub            key.Binding
 	Refresh               key.Binding
 	RefreshAll            key.Binding
@@ -128,6 +129,7 @@ func (k KeyMap) AppKeys() []key.Binding {
 		k.RefreshAll,
 		k.TogglePreview,
 		k.TogglePreviewPosition,
+		k.ResetPreviewWidth,
 		k.OpenGithub,
 		k.CopyNumber,
 		k.CopyUrl,
@@ -165,6 +167,10 @@ var Keys = &KeyMap{
 	TogglePreviewPosition: key.NewBinding(
 		key.WithKeys("P"),
 		key.WithHelp("P", "toggle preview position"),
+	),
+	ResetPreviewWidth: key.NewBinding(
+		key.WithKeys("P"),
+		key.WithHelp("P", "reset preview width"),
 	),
 	OpenGithub: key.NewBinding(
 		key.WithKeys("o"),
@@ -311,6 +317,8 @@ func rebindUniversal(universal []config.Keybinding) error {
 			key = &Keys.TogglePreview
 		case "togglePreviewPosition":
 			key = &Keys.TogglePreviewPosition
+		case "resetPreviewWidth":
+			key = &Keys.ResetPreviewWidth
 		case "openGithub":
 			key = &Keys.OpenGithub
 		case "refresh":
