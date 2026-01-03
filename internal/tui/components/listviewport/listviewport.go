@@ -5,7 +5,7 @@ import (
 
 	"charm.land/bubbles/v2/viewport"
 	"charm.land/lipgloss/v2"
-
+>
 	"github.com/dlvhdr/gh-dash/v4/internal/tui/constants"
 	"github.com/dlvhdr/gh-dash/v4/internal/tui/context"
 	"github.com/dlvhdr/gh-dash/v4/internal/utils"
@@ -165,16 +165,10 @@ func (m *Model) SetDimensions(dimensions constants.Dimensions) {
 }
 
 func (m *Model) View() string {
-	viewport := m.viewport.View()
-	// Note: Avoid using MaxWidth() on content containing zone markers as it can
-	// truncate them and cause visual artifacts. The viewport already constrains
-	// content to its width.
-	return lipgloss.NewStyle().
-		Width(m.viewport.Width()).
-		MaxWidth(m.viewport.Width()).
-		Render(
-			viewport,
-		)
+	// Return viewport content directly without additional Width/MaxWidth styling.
+	// The viewport already constrains content to its width, and applying
+	// Width/MaxWidth to content containing zone markers can cause visual artifacts.
+	return m.viewport.View()
 }
 
 func (m *Model) UpdateProgramContext(ctx *context.ProgramContext) {
