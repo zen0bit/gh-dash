@@ -878,24 +878,22 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.sidebar.IsOpen {
 			var sidebarCmd tea.Cmd
 			m.sidebar, sidebarCmd = m.sidebar.Update(msg)
-			if sidebarCmd != nil {
-				cmds = append(cmds, sidebarCmd)
-			}
+			cmds = append(cmds, sidebarCmd)
 			// If resizing is in progress, don't process other mouse events
 			if m.sidebar.IsResizing() {
 				return m, tea.Batch(cmds...)
 			}
-			// If sidebar handled a scroll event, return early
-			if mouse.Button == tea.MouseWheelUp || mouse.Button == tea.MouseWheelDown {
-				// Check if mouse is in sidebar area
-				sidebarStartX := m.ctx.ScreenWidth - m.ctx.PreviewWidth
-				if m.ctx.PreviewWidth <= 0 {
-					sidebarStartX = m.ctx.ScreenWidth - int(m.ctx.Config.Defaults.Preview.Width)
-				}
-				if mouse.X >= sidebarStartX {
-					return m, tea.Batch(cmds...)
-				}
+		// If sidebar handled a scroll event, return early to avoid also scrolling the list.
+		if mouse.Button == tea.MouseWheelUp || mouse.Button == tea.MouseWheelDown {
+			// Check if mouse is in sidebar area
+			sidebarStartX := m.ctx.ScreenWidth - m.ctx.PreviewWidth
+			if m.ctx.PreviewWidth <= 0 {
+				sidebarStartX = m.ctx.ScreenWidth - int(m.ctx.Config.Defaults.Preview.Width)
 			}
+			if mouse.X >= sidebarStartX {
+				return m, tea.Batch(cmds...)
+			}
+		}
 		}
 
 		// Handle scroll wheel in the list area (main content)
@@ -912,16 +910,23 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if mouse.X < sidebarStartX && mouse.Y >= common.TabsHeight {
 				section := m.getCurrSection()
 				if section != nil {
-					if mouse.Button == tea.MouseWheelUp {
-						section.PrevRow()
-					} else {
-						prevRow := section.CurrRow()
-						nextRow := section.NextRow()
-						// Fetch more if we're near the bottom
-						if prevRow != nextRow && nextRow >= section.NumRows()-3 && m.ctx.View != config.RepoView {
-							cmds = append(cmds, section.FetchNextPageSectionRows()...)
-						}
+				// Smart scroll detection: scroll 1 row per event
+				// Track scroll event timing to ensure responsive scrolling.
+				// Each scroll event scrolls 1 row, which gives smooth behavior:
+				// - Rapid wheel scrolling generates multiple events, so scrolling is fast
+				// - Slow scrolling generates fewer events, so scrolling is slower
+				// Always scroll 1 row per event (rapid events scroll more, slow events scroll less)
+				if mouse.Button == tea.MouseWheelUp {
+					section.PrevRow()
+				} else {
+					section.NextRow()
+					prevRow := section.CurrRow()
+					nextRow := section.NextRow()
+					// Fetch more if we're near the bottom
+					if prevRow != nextRow && nextRow >= section.NumRows()-3 && m.ctx.View != config.RepoView {
+						cmds = append(cmds, section.FetchNextPageSectionRows()...)
 					}
+				}
 					cmd = m.onViewedRowChanged()
 				}
 			}

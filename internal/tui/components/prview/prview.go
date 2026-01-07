@@ -659,10 +659,12 @@ func (m *Model) UpdateProgramContext(ctx *context.ProgramContext) {
 			Selected: lipgloss.NewStyle().Padding(0, 1).Bold(true),
 		},
 	)
-
 	// TODO: move this to the NewModel func
 	// currently it's not possible since the styles aren't yet instantiated when NewModel is called
 	m.editor.SetSelectStyles(ctx.Styles.Select)
+
+	// Set unique zone prefix based on current view to avoid zone conflicts
+	m.carousel.SetZonePrefix(fmt.Sprintf("%s-prview-", ctx.View))
 }
 
 func (m *Model) GetIsCommenting() bool {
