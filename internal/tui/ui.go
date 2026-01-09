@@ -910,26 +910,19 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if mouse.X < sidebarStartX && mouse.Y >= common.TabsHeight {
 				section := m.getCurrSection()
 				if section != nil {
-				// Smart scroll detection: scroll 1 row per event
-				// Track scroll event timing to ensure responsive scrolling.
-				// Each scroll event scrolls 1 row, which gives smooth behavior:
-				// - Rapid wheel scrolling generates multiple events, so scrolling is fast
-				// - Slow scrolling generates fewer events, so scrolling is slower
-				// Always scroll 1 row per event (rapid events scroll more, slow events scroll less)
-				if mouse.Button == tea.MouseWheelUp {
-					section.PrevRow()
-				} else {
-					section.NextRow()
-					prevRow := section.CurrRow()
-					nextRow := section.NextRow()
-					// Fetch more if we're near the bottom
-					if prevRow != nextRow && nextRow >= section.NumRows()-3 && m.ctx.View != config.RepoView {
-						cmds = append(cmds, section.FetchNextPageSectionRows()...)
+					if mouse.Button == tea.MouseWheelUp {
+						section.PrevRow()
+					} else {
+						prevRow := section.CurrRow()
+						nextRow := section.NextRow()
+						// Fetch more if we're near the bottom
+						if prevRow != nextRow && nextRow >= section.NumRows()-3 && m.ctx.View != config.RepoView {
+							cmds = append(cmds, section.FetchNextPageSectionRows()...)
+						}
 					}
-				}
 					cmd = m.onViewedRowChanged()
 				}
-			}
+				}
 		}
 
 		// Handle tab clicks (mouse click)
