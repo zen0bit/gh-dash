@@ -293,9 +293,6 @@ func (m *Model) GetSidebarContentWidth() int {
 	if width <= 0 {
 		width = m.ctx.DynamicPreviewWidth
 	}
-	if width <= 0 {
-		width = int(m.ctx.Config.Defaults.Preview.Width)
-	}
 	if m.ctx.PreviewPosition == "bottom" {
 		return max(0, width)
 	}

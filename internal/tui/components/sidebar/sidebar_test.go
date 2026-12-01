@@ -3,8 +3,8 @@ package sidebar
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-	zone "github.com/lrstanley/bubblezone"
+	tea "charm.land/bubbletea/v2"
+	zone "github.com/lrstanley/bubblezone/v2"
 
 	"github.com/dlvhdr/gh-dash/v4/internal/config"
 	"github.com/dlvhdr/gh-dash/v4/internal/tui/context"
@@ -59,11 +59,10 @@ func TestSidebar(t *testing.T) {
 
 		// Simulate mouse motion
 		newX := 60 // This should result in width = ScreenWidth - 60 = 40
-		msg := tea.MouseMsg{
+		msg := tea.MouseMotionMsg{
 			X:      newX,
 			Y:      10,
-			Button: tea.MouseButtonNone,
-			Action: tea.MouseActionMotion,
+			Button: tea.MouseNone,
 		}
 
 		_, cmd := m.Update(msg)
@@ -93,11 +92,10 @@ func TestSidebar(t *testing.T) {
 		m.SetResizing(true)
 
 		// Simulate mouse motion far to the right (would result in very small width)
-		msg := tea.MouseMsg{
+		msg := tea.MouseMotionMsg{
 			X:      ctx.ScreenWidth - 10, // Would result in width = 10
 			Y:      10,
-			Button: tea.MouseButtonNone,
-			Action: tea.MouseActionMotion,
+			Button: tea.MouseNone,
 		}
 
 		_, cmd := m.Update(msg)
@@ -121,11 +119,10 @@ func TestSidebar(t *testing.T) {
 		m.SetResizing(true)
 
 		// Simulate mouse motion far to the left (would result in very large width)
-		msg := tea.MouseMsg{
+		msg := tea.MouseMotionMsg{
 			X:      0, // Would result in width = ScreenWidth
 			Y:      10,
-			Button: tea.MouseButtonNone,
-			Action: tea.MouseActionMotion,
+			Button: tea.MouseNone,
 		}
 
 		_, cmd := m.Update(msg)
@@ -149,11 +146,10 @@ func TestSidebar(t *testing.T) {
 		m.IsOpen = true
 		m.SetResizing(true)
 
-		msg := tea.MouseMsg{
+		msg := tea.MouseReleaseMsg{
 			X:      50,
 			Y:      10,
-			Button: tea.MouseButtonLeft,
-			Action: tea.MouseActionRelease,
+			Button: tea.MouseLeft,
 		}
 
 		updatedModel, cmd := m.Update(msg)

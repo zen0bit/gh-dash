@@ -87,6 +87,10 @@ import (
 
 // localRoundTripper is an http.RoundTripper that executes HTTP transactions
 // by using handler directly, instead of going over an HTTP connection.
+func init() {
+	zone.NewGlobal()
+}
+
 type localRoundTripper struct {
 	handler http.Handler
 }

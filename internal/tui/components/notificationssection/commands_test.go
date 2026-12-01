@@ -7,6 +7,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	zone "github.com/lrstanley/bubblezone/v2"
 
 	"github.com/dlvhdr/gh-dash/v4/internal/config"
 	"github.com/dlvhdr/gh-dash/v4/internal/data"
@@ -204,6 +205,10 @@ func TestMarkAsDoneStoresCorrectTimestamp(t *testing.T) {
 	// That is the critical assertion: if the pointer-aliasing bug were present,
 	// t2 would be stored, and activity at justAfterT1 would _not_ resurface
 	// (because justAfterT1 < t2). The test would fail here.
+}
+
+func init() {
+	zone.NewGlobal()
 }
 
 func TestUpdateNotificationKeepsCursorOnNewLastItem(t *testing.T) {

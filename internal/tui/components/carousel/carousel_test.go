@@ -6,7 +6,12 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/exp/golden"
+	"github.com/lrstanley/bubblezone/v2"
 )
+
+func init() {
+	zone.NewGlobal()
+}
 
 func TestOverflow(t *testing.T) {
 	w := 69
